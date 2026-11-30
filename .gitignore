@@ -1,0 +1,5 @@
+.DS_Store
+_site/
+setups/_aktuell.txt
+graphify-out/
+__pycache__/

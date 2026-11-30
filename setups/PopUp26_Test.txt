@@ -1,0 +1,23 @@
+# Wall-Visualizer – Aufbau-Skript (Befehle: Knopf „Befehle“)
+preset "PopUp26"
+
+# Bühne & Umgebung
+umgebung stadt
+look nacht
+stil zeichnung
+linien an
+buehne breite=19 tiefe=9.5 hoehe=1.4 dachhoehe=9 ueberstand=1 dach=an seiten=an rueckwand=an pa=an licht=an uewagen=an
+publikum anzahl=5000 dichte=2
+foh auto
+zeit 21:39
+himmelsrichtung 0   # Bühne blickt nach Norden
+
+# Walls (y = Unterkante über Boden, dreh in Grad)
+pitch 3.9
+wall "Wall links" x=-4 y=2 z=-9.4 dreh=0
+wall "Stripe 1" x=-2 y=2 z=-9.4 dreh=0
+wall "Stripe 2" x=-1 y=2 z=-9.4 dreh=0
+wall "Stripe 3" x=0 y=2 z=-9.4 dreh=0
+wall "Stripe 4" x=1 y=2 z=-9.4 dreh=0
+wall "Stripe 5" x=2 y=2 z=-9.4 dreh=0
+wall "Wall rechts" x=4 y=2 z=-9.4 dreh=0

@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wall-Visualizer</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/" } }
+</script>
+</head>
+<body>
+<div id="view">
+  <canvas id="c"></canvas>
+  <div id="hint">
+    <b>Linke Maus</b> drehen · <b>Mausrad</b> zoomen · <b>Shift + Links</b> verschieben ·
+    <b>Rechte Maus halten + WASD</b> fliegen (Q/E runter/hoch, Shift schnell) · <b>F</b> Flugmodus · <b>⌘Z</b> rückgängig ·
+    <b>Klick auf Wall</b> auswählen, <b>Shift/⌘ + Klick</b> mehrere (T verschieben, R drehen, Esc abwählen)
+  </div>
+  <div id="flyhint" hidden>Flugmodus – Maus schauen, WASD bewegen, Q/E runter/hoch, Shift schnell · <b>Esc</b> beendet</div>
+</div>
+
+<aside id="panel">
+<div id="panelScroll">
+  <div class="titlebar">
+    <h1>Wall-Visualizer</h1>
+    <button id="gear" class="icon" aria-label="Projekt speichern und laden" title="Projekt speichern / laden">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+    </button>
+  </div>
+  <div id="projectName" class="project"></div>
+  <div id="settings" hidden>
+    <div class="label">Projekt</div>
+    <div class="row">
+      <button id="setupSave" class="primary">Speichern (⌘S)</button>
+      <button id="setupSaveAs">Speichern unter…</button>
+    </div>
+    <div class="label" style="margin-top:8px">Öffnen</div>
+    <div class="row">
+      <select id="setupSel"></select>
+      <button id="setupLoad">Laden</button>
+    </div>
+    <div class="row">
+      <button id="setupExport" title="Projekt als Textdatei herunterladen">Exportieren</button>
+      <label class="btn" title="Projekt aus einer Textdatei öffnen">Importieren…<input id="setupImport" type="file" accept=".txt,text/plain" hidden></label>
+    </div>
+    <div id="setupMsg" class="muted"></div>
+  </div>
+
+  <details open>
+    <summary>Input</summary>
+    <div class="label">Arena-Preset</div>
+    <div class="row">
+      <select id="presetSel"></select>
+      <button id="presetReload" title="Preset neu einlesen (nach Änderungen in Arena)">↻</button>
+    </div>
+    <div class="row" id="webPresetRow" hidden>
+      <button id="presetDir" title="Einmal den Ordner Dokumente → Resolume Arena → Presets → Advanced Output freigeben">Arena-Ordner verbinden</button>
+      <label class="btn" title="Einzelnes Advanced-Output-Preset laden">XML laden…<input id="presetFile" type="file" accept=".xml,text/xml" hidden></label>
+    </div>
+    <div id="presetInfo" class="muted"></div>
+    <details class="sub">
+      <summary>Aufbau-Skript</summary>
+      <textarea id="script" spellcheck="false"></textarea>
+      <div class="row">
+        <button id="apply" class="primary">Anwenden (⌘↵)</button>
+        <button id="copyScript">Kopieren</button>
+        <button id="help">Befehle</button>
+      </div>
+      <div id="errors"></div>
+      <pre id="helpText" hidden>
+Ein Befehl pro Zeile, # leitet Kommentare ein.
+Maße in Metern, Koordinaten: X rechts, Y hoch,
+Z Richtung Publikum (Bühnenkante bei Z = 0).
+
+preset "PopUp26"
+umgebung stadt                  (halle, wiese)
+look nacht                      (klassisch)
+buehne breite=16 tiefe=10 hoehe=1.5 dachhoehe=9
+       ueberstand=1 dach=an seiten=an rueckwand=an pa=an
+       licht=an
+publikum anzahl=5000 dichte=2   (Personen pro m²)
+foh auto                        (foh abstand=30, foh aus)
+pitch 3.9                       Standard-Pitch in mm
+wall "Wall links" x=-6 y=2 z=-9 dreh=0
+     optional: pitch=2.9 oder breite=2.5 oder hoehe=8
+box "DJ Pult" x=0 y=1.5 z=-4 breite=3 hoehe=1.1 tiefe=1
+zeit 21:30
+himmelsrichtung 180             Bühne blickt nach Süden (0 = Norden)
+ansicht "Mischpult" pos=0,3,25 ziel=0,4,-5
+
+y bei wall/box = Unterkante über dem Boden.
+Walls ohne Zeile werden automatisch hinten
+auf der Bühne aufgereiht.</pre>
+    </details>
+  </details>
+
+  <details open>
+    <summary>Videoquelle</summary>
+    <div class="row">
+      <button id="srcTest" class="on">Testbild</button>
+      <button id="srcCam" title="Arena-Output als Kamera: NDI Virtual Input oder OBS Virtual Camera">Kamera/NDI</button>
+      <button id="srcCapture">Fenster aufnehmen</button>
+      <label class="btn">Datei…<input id="srcFile" type="file" accept="video/*,image/*" hidden></label>
+    </div>
+    <div class="row" id="camRow" hidden><select id="camSel" title="Kamera-Eingang wählen"></select></div>
+    <canvas id="srcPreview" width="560" height="316" title="Klicken: Ausschnitt groß einstellen"></canvas>
+    <div class="row">
+      <button id="cropOpen">Ausschnitt einstellen…</button>
+      <button id="cropReset">Ganzes Bild</button>
+    </div>
+    <div id="srcInfo" class="muted"></div>
+  </details>
+
+  <details open id="selBox">
+    <summary>Walls</summary>
+    <div class="row">
+      <button id="selAll">Alle auswählen</button>
+      <button id="selClear">Keine</button>
+      <label class="inline">Pitch <input id="pitch" type="number" step="0.1" min="0.5" style="width:64px"> mm</label>
+    </div>
+    <label class="slider">LED-Helligkeit <span id="ledVal"></span>
+      <input id="led" type="range" min="0.2" max="1.5" step="0.05" value="1"></label>
+    <div id="selNone" class="muted">Klick auf eine Wall in der Szene, Shift/⌘ + Klick für mehrere.</div>
+    <div id="alignBox" hidden>
+      <div id="selCount" class="muted"></div>
+      <div class="row">
+        <button data-align="oben" title="Oberkanten auf eine Höhe">⬆ Oben bündig</button>
+        <button data-align="unten" title="Unterkanten auf eine Höhe">⬇ Unten bündig</button>
+        <button data-align="mitte" title="Mitten auf eine Höhe">↕ Mittig</button>
+      </div>
+      <div class="row">
+        <button data-align="linie" title="Alle auf eine Linie mit der zuletzt geklickten Wall, gleiche Drehung">▭ In eine Linie</button>
+        <button data-align="verteilen" title="Äußere Walls bleiben, Abstände dazwischen gleich">↔ Gleich verteilen</button>
+      </div>
+      <div class="row">
+        <button data-align="abstand">Abstand setzen</button>
+        <input id="gap" type="number" step="0.1" min="0" value="0.5" style="max-width:70px"> <span class="muted">m</span>
+        <button data-align="zentrieren" title="Gruppe mittig auf die Bühne (X = 0)">Zentrieren</button>
+      </div>
+    </div>
+    <div id="selForm" hidden>
+      <div id="selName" class="selname"></div>
+      <div id="selSize" class="muted"></div>
+      <div class="grid3">
+        <label>X (m)<input data-k="x" type="number" step="0.1"></label>
+        <label>Unterkante (m)<input data-k="y" type="number" step="0.1"></label>
+        <label>Z (m)<input data-k="z" type="number" step="0.1"></label>
+        <label>Drehung (°)<input data-k="dreh" type="number" step="5"></label>
+        <label>Pitch (mm)<input data-k="pitch" type="number" step="0.1" placeholder="Std."></label>
+        <label>Breite (m)<input data-k="breite" type="number" step="0.1" placeholder="aus Pitch"></label>
+        <label>Höhe (m)<input data-k="hoehe" type="number" step="0.1" placeholder="aus Pitch"></label>
+      </div>
+      <div class="row">
+        <button id="modeMove" class="on">Verschieben (T)</button>
+        <button id="modeRot">Drehen (R)</button>
+      </div>
+    </div>
+  </details>
+
+  <details open>
+    <summary>Bühne</summary>
+    <div class="grid3">
+      <label>Breite (m)<input data-s="buehne.breite" type="number" step="0.5" min="2"></label>
+      <label>Tiefe (m)<input data-s="buehne.tiefe" type="number" step="0.5" min="2"></label>
+      <label>Podest (m)<input data-s="buehne.hoehe" type="number" step="0.1" min="0"></label>
+      <label>Dachhöhe (m)<input data-s="buehne.dachhoehe" type="number" step="0.5" min="3"></label>
+      <label>Überstand (m)<input data-s="buehne.ueberstand" type="number" step="0.25" min="0"></label>
+    </div>
+    <div class="checks">
+      <label><input data-s="buehne.dach" type="checkbox"> Dach</label>
+      <label><input data-s="buehne.seiten" type="checkbox"> Seitenwände</label>
+      <label><input data-s="buehne.rueckwand" type="checkbox"> Rückwand</label>
+      <label><input data-s="buehne.pa" type="checkbox"> PA</label>
+      <label><input data-s="buehne.licht" type="checkbox"> Scheinwerfer</label>
+    </div>
+  </details>
+
+  <details open>
+    <summary>Umgebung</summary>
+    <div class="row">
+      <select id="umgebung" title="Ort">
+        <option value="stadt">Stadt</option>
+        <option value="halle">Halle</option>
+        <option value="wiese">Wiese</option>
+      </select>
+      <select id="look" title="Farbwelt der 3D-Szene">
+        <option value="nacht">Modell &amp; Nachtblau</option>
+        <option value="klassisch">Klassisch</option>
+      </select>
+    </div>
+    <div class="row">
+      <select id="stil" title="Darstellung">
+        <option value="zeichnung">Stil: Zeichnung</option>
+        <option value="licht">Stil: Licht &amp; Schatten</option>
+      </select>
+      <label class="checks" style="margin:0"><input id="linien" type="checkbox"> Umrisslinien</label>
+    </div>
+
+    <label class="slider">Besucher <span id="crowdVal"></span>
+      <input id="crowd" type="range" min="0" max="1" step="0.001"></label>
+    <div class="checks">
+      <label><input data-s="foh.an" type="checkbox"> FOH-Zelt</label>
+    </div>
+    <label class="slider">Uhrzeit <span id="timeVal"></span>
+      <input id="time" type="range" min="0" max="24" step="0.05" value="21.5"></label>
+    <label class="slider">Bühne blickt nach <span id="dirVal"></span>
+      <input id="richtung" type="range" min="0" max="355" step="5" value="0"></label>
+  </details>
+
+  <details open>
+    <summary>Ansicht</summary>
+    <div id="views" class="row"></div>
+    <div class="row">
+      <button id="saveView">Ansicht merken</button>
+      <button id="shot">Screenshot</button>
+    </div>
+  </details>
+</div>
+
+</aside>
+
+<div id="cropModal" hidden>
+  <div class="cropbar">
+    <b>Ausschnitt der Quelle</b>
+    <span class="muted">Rahmen aufziehen · Kanten/Ecken ziehen · innen ziehen = verschieben ·
+      Pfeiltasten 1 px (Shift 10 px, ⌥ = Größe) · Mausrad zoomt · rechte Maus schiebt die Ansicht</span>
+    <span class="spacer"></span>
+    <label><input id="cropAspect" type="checkbox" checked> Seitenverhältnis der Composition</label>
+    <span id="cropNums" class="muted"></span>
+    <button id="cropFull">Ganzes Bild</button>
+    <button id="cropDone" class="primary">Fertig</button>
+  </div>
+  <canvas id="cropCanvas"></canvas>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
