@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' http://127.0.0.1:* http://localhost:*; worker-src 'self' blob:">
+<title>ERYkit</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="shell.css">
+</head>
+<body>
+<header id="bar">
+  <div class="brand" title="Elli-Robert-Yoshy-Toolkit">ERYkit</div>
+  <nav id="tabs" role="tablist" aria-label="Werkzeuge"></nav>
+  <div class="spacer"></div>
+  <button id="update" hidden></button>
+  <div id="stand" class="muted" title="Klicken: nach Updates suchen"></div>
+</header>
+<main id="stage"></main>
+<script type="module" src="shell.js"></script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+body { overflow-y: auto; background:
+  radial-gradient(60% 40% at 50% 0%, rgba(240, 137, 74, 0.10) 0%, rgba(240, 137, 74, 0) 70%), var(--ground); }
+.page { max-width: 880px; margin: 0 auto; padding: 22px 18px 40px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 16px 18px; }
+.hero { grid-column: 1 / -1; text-align: center; padding: 26px 18px 20px; }
+h2 { margin: 0 0 10px; font-size: 15px; font-weight: 600; letter-spacing: -0.3px; }
+.tempo { font-size: 104px; line-height: 1.05; font-weight: 600; letter-spacing: -5px; margin: 4px 0 0;
+  background: linear-gradient(90deg, #BEC7F9 0%, #EA9BC7 55%, #F9A870 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent; }
+.tempo small { font-size: 18px; letter-spacing: 0; margin-left: 8px; color: var(--soft); -webkit-text-fill-color: var(--soft); }
+.status { color: var(--soft); min-height: 20px; margin: 4px 0 14px; }
+.status.err { color: var(--err); }
+.meters { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 520px; margin: 0 auto 14px; }
+.meters label, .grid label { display: flex; flex-direction: column; gap: 5px; font-family: var(--mono); font-size: 10px;
+  letter-spacing: 0.8px; text-transform: uppercase; color: #8A93AD; text-align: left; }
+.meter { height: 8px; border-radius: 4px; background: var(--field); overflow: hidden; }
+.meter i { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--accent); transition: width .25s; }
+#conf { background: var(--lavender); }
+.center { justify-content: center; }
+button.big { font-size: 15px; padding: 10px 26px; border-radius: 16px; }
+.pair { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 5px 0; }
+.pair b { font-size: 20px; font-weight: 600; color: var(--accent); }
+.ok { color: var(--ok); } .err { color: var(--err); }
+.grid { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; margin: 10px 0 6px; }
+.grid.three { grid-template-columns: 1fr 1fr 1fr; }
+.grid input { width: 100%; font-size: 14px; font-weight: 500; }
+.row select { flex: 1; min-width: 0; }
+.check { display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--soft); margin: 8px 0; }
+p.muted { margin: 6px 0; line-height: 1.5; }
+p.muted b { color: var(--soft); font-weight: 500; }
+@media (max-width: 720px) { .page { grid-template-columns: 1fr; } }
+.page > .card:last-child { grid-column: 1 / -1; }

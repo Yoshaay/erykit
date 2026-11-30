@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1B2748"/><stop offset="1" stop-color="#0C111D"/></linearGradient>
+    <linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#BEC7F9"/><stop offset="1" stop-color="#8D9EF0"/></linearGradient>
+    <linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F2A9D0"/><stop offset="1" stop-color="#EA7FA4"/></linearGradient>
+    <linearGradient id="c" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F9B27E"/><stop offset="1" stop-color="#F0894A"/></linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.62" r="0.6"><stop offset="0" stop-color="#F0894A" stop-opacity="0.28"/><stop offset="1" stop-color="#F0894A" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#bg)"/>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#glow)"/>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="none" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="6"/>
+  <!-- drei LED-Walls: links hochkant, Mitte quer, rechts hochkant -->
+  <rect x="236" y="330" width="130" height="330" rx="18" fill="url(#a)"/>
+  <rect x="402" y="410" width="220" height="250" rx="18" fill="url(#b)"/>
+  <rect x="658" y="330" width="130" height="330" rx="18" fill="url(#c)"/>
+  <!-- Bühnenkante -->
+  <rect x="206" y="700" width="612" height="26" rx="13" fill="#FFFFFF" fill-opacity="0.22"/>
+</svg>

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob: mediastream:; connect-src 'self' http://127.0.0.1:* http://localhost:*; worker-src 'self' blob:">
+<title>Auto-BPM</title>
+<link rel="stylesheet" href="../base.css">
+<link rel="stylesheet" href="bpm.css">
+</head>
+<body>
+<div class="page">
+  <section class="card hero">
+    <div class="label">Erkanntes Tempo</div>
+    <div class="tempo"><span id="bpm">–</span><small>BPM</small></div>
+    <div id="status" class="status">Aus</div>
+    <div class="meters">
+      <label>Pegel <div class="meter"><i id="level"></i></div></label>
+      <label>Sicherheit <div class="meter"><i id="conf"></i></div></label>
+    </div>
+    <div class="row center">
+      <button id="toggle" class="primary big">Starten</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Arena</h2>
+    <div class="pair"><span class="label">An Arena gesendet</span><b id="sent">–</b></div>
+    <div class="pair"><span class="label">Verbindung</span><span id="arena">noch nicht geprüft</span></div>
+    <div class="grid">
+      <label>Adresse<input id="host" spellcheck="false"></label>
+      <label>Port<input id="port" type="number" min="1" max="65535"></label>
+    </div>
+    <p class="muted">In Arena muss der Webserver laufen: Preferences → Webserver, Port 8080.</p>
+  </section>
+
+  <section class="card">
+    <h2>Audio-Eingang</h2>
+    <div class="row"><select id="device" title="Audio-Eingang"></select></div>
+    <p class="muted">Üblich ist <b>BlackHole 2ch</b>: Die Musik läuft über ein Gerät mit mehreren Ausgängen
+      (Lautsprecher + BlackHole), ERYkit hört auf BlackHole mit.</p>
+    <label class="check"><input id="autostart" type="checkbox"> Beim Öffnen von ERYkit automatisch starten</label>
+  </section>
+
+  <section class="card">
+    <h2>Tempo-Bereich</h2>
+    <div class="grid three">
+      <label>Kleinstes<input id="min" type="number" step="1" min="40" max="200"></label>
+      <label>Größtes<input id="max" type="number" step="1" min="60" max="260"></label>
+      <label>Bevorzugt<input id="center" type="number" step="1" min="40" max="240"></label>
+    </div>
+    <p class="muted">Liegt ein Song außerhalb (z. B. Drum'n'Bass mit 174), wird halbes oder doppeltes Tempo gemeldet.
+      Für Drum'n'Bass: 85 / 190 / 172.</p>
+    <label class="check"><input id="snap" type="checkbox"> Auf ganze BPM runden</label>
+    <label class="check"><input id="resync" type="checkbox"> Bei neuem Song auf den Beat resyncen</label>
+    <div class="grid three">
+      <label>Latenz-Ausgleich (ms)<input id="latency" type="number" step="5" min="0" max="500"></label>
+    </div>
+  </section>
+</div>
+<script type="module" src="bpm.js"></script>
+</body>
+</html>

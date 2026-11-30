@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self'">
 <title>Wall-Visualizer</title>
 <link rel="stylesheet" href="style.css">
 <script type="importmap">
@@ -43,6 +44,7 @@
     <div class="row">
       <button id="setupExport" title="Projekt als Textdatei herunterladen">Exportieren</button>
       <label class="btn" title="Projekt aus einer Textdatei öffnen">Importieren…<input id="setupImport" type="file" accept=".txt,text/plain" hidden></label>
+      <button id="openFolder" hidden title="Dokumente/ERYkit im Finder zeigen: setups = Projekte, presets = XML von Kolleg*innen">Ordner zeigen</button>
     </div>
     <div id="setupMsg" class="muted"></div>
   </div>
@@ -99,11 +101,14 @@ auf der Bühne aufgereiht.</pre>
     <summary>Videoquelle</summary>
     <div class="row">
       <button id="srcTest" class="on">Testbild</button>
-      <button id="srcCam" title="Arena-Output als Kamera: NDI Virtual Input oder OBS Virtual Camera">Kamera/NDI</button>
+      <button id="srcNdi" hidden title="Arenas Composition direkt per NDI, in voller Größe">NDI</button>
+      <button id="srcCam" title="Kamera-Eingang, z. B. die virtuelle Kamera von OBS">Kamera/NDI</button>
       <button id="srcCapture">Fenster aufnehmen</button>
       <label class="btn">Datei…<input id="srcFile" type="file" accept="video/*,image/*" hidden></label>
     </div>
     <div class="row" id="camRow" hidden><select id="camSel" title="Kamera-Eingang wählen"></select></div>
+    <div class="row" id="ndiRow" hidden><select id="ndiSel" title="NDI-Quelle wählen"></select></div>
+    <canvas id="ndiCanvas" hidden></canvas>
     <canvas id="srcPreview" width="560" height="316" title="Klicken: Ausschnitt groß einstellen"></canvas>
     <div class="row">
       <button id="cropOpen">Ausschnitt einstellen…</button>
@@ -216,7 +221,6 @@ auf der Bühne aufgereiht.</pre>
       <button id="shot">Screenshot</button>
     </div>
   </details>
-  <div id="version" class="muted" hidden></div>
 </div>
 
 </aside>
@@ -234,6 +238,17 @@ auf der Bühne aufgereiht.</pre>
   </div>
   <canvas id="cropCanvas"></canvas>
 </div>
+
+<dialog id="askDialog">
+  <form method="dialog">
+    <div id="askTitle" class="label"></div>
+    <input id="askInput" autocomplete="off" spellcheck="false">
+    <div class="row">
+      <button value="ok" class="primary">OK</button>
+      <button value="cancel" formnovalidate>Abbrechen</button>
+    </div>
+  </form>
+</dialog>
 
 <script type="module" src="app.js"></script>
 </body>

@@ -1,0 +1,52 @@
+{
+  "name": "erykit",
+  "version": "0.1.0",
+  "description": "ERYkit – Werkzeuge für LED-Walls und Resolume Arena (Elli-Robert-Yoshy-Toolkit)",
+  "author": "Schmalsoft",
+  "private": true,
+  "main": "src/main.js",
+  "scripts": {
+    "stamp": "node tools/stamp.mjs",
+    "start": "npm run stamp && electron .",
+    "dev": "npm run stamp && electron . --dev",
+    "test": "node tools/test_tempo.mjs",
+    "dist": "npm run stamp && electron-builder --mac --arm64 --dir --publish never",
+    "dist:zip": "npm run stamp && electron-builder --mac --arm64 --publish never",
+    "release": "node tools/release.mjs"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11",
+    "grandi": "^2.0.2"
+  },
+  "devDependencies": {
+    "electron": "^36.0.0",
+    "electron-builder": "^26.15.3"
+  },
+  "build": {
+    "appId": "de.br.erykit",
+    "productName": "ERYkit",
+    "directories": { "output": "release" },
+    "files": ["src/**/*", "package.json"],
+    "extraResources": [{ "from": "toolkit", "to": "toolkit" }],
+    "asarUnpack": ["node_modules/grandi/**", "node_modules/@grandi/**", "node_modules/node-gyp-build/**"],
+    "mac": {
+      "target": [{ "target": "zip", "arch": ["arm64"] }],
+      "category": "public.app-category.video",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "icon": "build/icon.icns",
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "notarize": true,
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "ERYkit hört für Auto-BPM auf einem Audio-Eingang mit (z. B. BlackHole).",
+        "NSCameraUsageDescription": "ERYkit kann ein Kamerabild als Videoquelle auf die Walls legen.",
+        "NSDocumentsFolderUsageDescription": "ERYkit liest den Advanced Output von Resolume Arena und speichert Projekte in Dokumente/ERYkit.",
+        "NSLocalNetworkUsageDescription": "ERYkit sucht NDI-Quellen im lokalen Netz.",
+        "NSBonjourServices": ["_ndi._tcp"]
+      }
+    },
+    "npmRebuild": false,
+    "publish": { "provider": "generic", "url": "https://updates.schmalgsicht.de/erykit" }
+  }
+}

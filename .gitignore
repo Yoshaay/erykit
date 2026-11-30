@@ -1,5 +1,6 @@
 .DS_Store
-_site/
-setups/_aktuell.txt
+node_modules/
+release/
+toolkit/version.json
 graphify-out/
 __pycache__/

@@ -835,7 +835,42 @@ function useTestPattern() {
 function stopStream() {
   if (source.stream) source.stream.getTracks().forEach((t) => t.stop());
   source.stream = null;
+  if (source.kind === 'ndi') native.ndi.stop();
 }
+
+// NDI (nur in der ERYkit-App): Arenas Composition kommt direkt und in voller Größe an.
+// Die App zeichnet jedes Bild in #ndiCanvas und meldet es mit dem Ereignis „ndiframe“.
+const NDI_KEY = 'wallviz.ndi';
+async function useNdi(name) {
+  try {
+    const list = await native.ndi.sources();
+    if (!list.length) throw new Error('Keine NDI-Quelle gefunden. In Arena: Output → NDI einschalten.');
+    const saved = localStorage.getItem(NDI_KEY);
+    const pick = list.includes(name) ? name : list.includes(saved) ? saved : list.find((n) => /arena/i.test(n)) || list[0];
+    stopStream();
+    const el = $('ndiCanvas');
+    await native.ndi.start(pick, 'ndiCanvas');
+    source.kind = 'ndi';
+    source.label = pick;
+    setTexture(new THREE.CanvasTexture(el), el, el.width, el.height);
+    resetCrop(); // das NDI-Bild ist die ganze Composition
+    localStorage.setItem(NDI_KEY, pick);
+    $('ndiSel').replaceChildren(...list.map((n) => new Option(n, n)));
+    $('ndiSel').value = pick;
+    markSource('srcNdi');
+  } catch (e) {
+    alert('NDI nicht möglich: ' + e.message);
+  }
+}
+$('ndiCanvas').addEventListener('ndiframe', () => {
+  if (source.kind !== 'ndi') return;
+  const el = $('ndiCanvas');
+  if (el.width !== source.w || el.height !== source.h) { // erstes Bild oder neue Composition-Größe
+    setTexture(new THREE.CanvasTexture(el), el, el.width, el.height);
+    resetCrop();
+  }
+  source.texture.needsUpdate = true;
+});
 
 async function useCapture() {
   try {
@@ -931,8 +966,9 @@ function useFile(file) {
 }
 
 function markSource(id) {
-  for (const b of ['srcTest', 'srcCam', 'srcCapture']) $(b).classList.toggle('on', b === id);
+  for (const b of ['srcTest', 'srcNdi', 'srcCam', 'srcCapture']) $(b).classList.toggle('on', b === id);
   $('camRow').hidden = id !== 'srcCam';
+  $('ndiRow').hidden = id !== 'srcNdi';
 }
 
 // Ausschnitt der Quelle in Quellpixeln (z. B. nur Arenas Output-Monitor aus dem ganzen Fenster)
@@ -960,7 +996,7 @@ function fitCameraCrop() {
 }
 
 function updateSrcInfo() {
-  const k = { test: 'Testbild', capture: 'Fenster-Aufnahme', file: 'Datei', camera: source.label }[source.kind];
+  const k = { test: 'Testbild', capture: 'Fenster-Aufnahme', file: 'Datei', camera: source.label, ndi: 'NDI' }[source.kind];
   const c = crop();
   const warn = c.h && Math.abs(c.w / c.h - comp.w / comp.h) > 0.01 ? ` – Seitenverhältnis weicht von der Composition (${comp.w}×${comp.h}) ab` : '';
   $('srcInfo').textContent = `${k}: ${source.w}×${source.h} px, genutzt ${c.w}×${c.h}${warn}`;
@@ -1772,22 +1808,15 @@ async function applyScript(text) {
 
 // ---------------------------------------------------------------- Preset & Setups
 // Zwei Betriebsarten:
-//  - lokal mit server.py: liest Arenas Preset-Ordner direkt, schreibt setups/*.txt
-//  - als Web-App ohne Server: Presets aus einem freigegebenen Ordner, einer geladenen XML-Datei
-//    oder aus dem Repo (presets/), Setups im Browser-Speicher (plus die aus dem Repo, nur lesbar)
+//  - in der ERYkit-App (window.erykit): liest Arenas Advanced Output direkt von der Platte,
+//    Projekte liegen als Textdateien in Dokumente/ERYkit/setups
+//  - im Browser (nur zum Entwickeln): Outputs aus einem freigegebenen Ordner oder einer geladenen
+//    XML-Datei, Projekte im Browser-Speicher
 
+const native = window.erykit || null;
 const LS = { setup: 'wv.setup.', preset: 'wv.preset.', aktuell: 'wv.aktuell' };
-let localServer = false;                      // true, wenn server.py antwortet
-const bundled = { presets: [], setups: [] };  // was das Repo mitliefert (Web-Modus)
-let presetDir = null;                         // freigegebener Arena-Ordner (FileSystemDirectoryHandle)
+let presetDir = null;                         // Browser: freigegebener Arena-Ordner (FileSystemDirectoryHandle)
 let pendingRestore = null;                    // letzter Stand, dessen Preset erst nach „Ordner verbinden“ lesbar ist
-
-async function api(path, opts) {
-  const r = await fetch(path, opts);
-  const j = await r.json();
-  if (j.error) throw new Error(j.error);
-  return j;
-}
 
 const escapeHtml = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const lsKeys = (prefix) => Object.keys(localStorage).filter((k) => k.startsWith(prefix)).map((k) => k.slice(prefix.length));
@@ -1918,89 +1947,73 @@ async function importPresetFile(file) {
     const text = await file.text();
     parsePresetXml(text); // prüft, ob es ein Preset ist
     const name = file.name.replace(/\.xml$/i, '');
-    localStorage.setItem(LS.preset + name, text);
+    if (native) await native.outputs.import(name, text); // landet in Dokumente/ERYkit/presets
+    else localStorage.setItem(LS.preset + name, text);
     await loadPresetList();
     await loadPreset(name);
   } catch (e) { $('presetInfo').textContent = 'Preset nicht lesbar: ' + e.message; }
 }
 
+const stamp = (ms) => new Date(ms).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+
 async function getPreset(name) {
-  if (localServer) return api('/api/preset?name=' + encodeURIComponent(name));
+  if (native) {
+    const r = await native.outputs.read(name);
+    const origin = {
+      live: `aus Arena, gespeichert ${stamp(r.mtime)}`,
+      preset: `Preset aus Arena, gespeichert ${stamp(r.mtime)}`,
+      eigen: 'aus Dokumente/ERYkit/presets',
+      beispiel: 'Beispiel, nicht dein Arena-Output',
+    }[r.origin];
+    return { ...parsePresetXml(r.xml), origin };
+  }
   const handle = (await dirPresets()).get(name);
   let text, origin;
   if (handle) {
     const file = await handle.getFile();
     text = await file.text();
-    const when = new Date(file.lastModified).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    origin = `${name === LIVE ? 'aus Arena' : 'Preset aus Arena'}, gespeichert ${when}`;
+    origin = `${name === LIVE ? 'aus Arena' : 'Preset aus Arena'}, gespeichert ${stamp(file.lastModified)}`;
   } else {
     text = localStorage.getItem(LS.preset + name);
     origin = 'geladene Datei';
   }
-  if (text == null) {
-    origin = 'Beispiel, nicht dein Arena-Output';
-    if (!bundled.presets.includes(name)) throw new Error(`„${name}“ nicht gefunden. Arena-Ordner verbinden oder XML laden.`);
-    const r = await fetch(`presets/${encodeURIComponent(name)}.xml`, { cache: 'no-cache' });
-    if (!r.ok) throw new Error('nicht gefunden');
-    text = await r.text();
-  }
+  if (text == null) throw new Error(`„${name}“ nicht gefunden. Arena-Ordner verbinden oder XML laden.`);
   return { ...parsePresetXml(text), origin };
 }
 
 async function getSetup(name) {
-  if (localServer) return (await api('/api/setup?name=' + encodeURIComponent(name))).script;
+  if (native) return native.setups.read(name);
   const own = localStorage.getItem(LS.setup + name);
-  if (own != null) return own;
-  const r = await fetch(`setups/${encodeURIComponent(name)}.txt`, { cache: 'no-cache' });
-  if (!r.ok) throw new Error('nicht gefunden');
-  return r.text();
+  if (own == null) throw new Error('nicht gefunden');
+  return own;
 }
 
 async function putSetup(name, text) {
-  if (localServer) return api('/api/setup?name=' + encodeURIComponent(name), { method: 'POST', body: text });
+  if (native) return native.setups.write(name, text);
   localStorage.setItem(LS.setup + name, text);
 }
 
+// Der aktuelle Stand wird laufend gemerkt, damit man nach einem Neustart dort weitermacht
 function autosave(text) {
-  if (localServer) fetch('/api/setup?name=_aktuell', { method: 'POST', body: text }).catch(() => {});
-  else {
-    // Wartet der letzte Stand noch auf seinen Ordner, nicht mit dem Startzustand überschreiben
-    if (pendingRestore && hist.stack.length <= 1) return;
-    pendingRestore = null;
-    try { localStorage.setItem(LS.aktuell, text); } catch { /* Speicher voll oder gesperrt */ }
-  }
-}
-
-// Web-App: zeigt den veröffentlichten Stand und meldet, wenn auf dem Server ein neuerer liegt.
-let loadedVersion = null;
-async function checkVersion() {
-  const v = await fetch('version.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  if (!v || !v.commit) return;
-  loadedVersion ??= v;
-  const el = $('version');
-  el.hidden = false;
-  const when = (d) => (d ? new Date(d).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
-  if (v.commit === loadedVersion.commit) {
-    el.textContent = `Stand ${v.commit} · ${when(v.datum)}`;
-  } else {
-    el.innerHTML = `Neue Version verfügbar (${escapeHtml(v.commit)}). <button id="reload">Neu laden</button>`;
-    $('reload').onclick = () => location.reload();
-  }
+  // Wartet der letzte Stand noch auf seinen Ordner, nicht mit dem Startzustand überschreiben
+  if (pendingRestore && hist.stack.length <= 1) return;
+  pendingRestore = null;
+  try { localStorage.setItem(LS.aktuell, text); } catch { /* Speicher voll oder gesperrt */ }
 }
 
 async function loadPresetList() {
   let presets, empty;
-  const examples = new Set(); // kommen aus dem Repo, nicht vom eigenen Rechner
-  if (localServer) {
-    const j = await api('/api/presets');
-    presets = j.presets;
-    empty = `Keine Presets in ${j.folder}`;
+  const examples = new Set(); // liefert ERYkit mit, kommen nicht vom eigenen Rechner
+  if (native) {
+    const list = await native.outputs.list();
+    presets = list.map((o) => o.name);
+    for (const o of list) if (o.origin === 'beispiel') examples.add(o.name);
+    empty = 'Kein Advanced Output gefunden. Läuft Resolume Arena auf diesem Rechner?';
   } else {
-    const own = new Set([...(await dirPresets()).keys(), ...lsKeys(LS.preset)]);
-    presets = [...new Set([...own, ...bundled.presets])].sort((a, b) => (b === LIVE) - (a === LIVE) || a.localeCompare(b));
-    for (const p of presets) if (!own.has(p)) examples.add(p);
+    presets = [...new Set([...(await dirPresets()).keys(), ...lsKeys(LS.preset)])];
     empty = 'Noch keine Presets: Arena-Ordner verbinden oder XML laden.';
   }
+  presets.sort((a, b) => (b === LIVE) - (a === LIVE) || examples.has(a) - examples.has(b) || a.localeCompare(b));
   const keep = $('presetSel').value;
   $('presetSel').innerHTML = presets.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}${examples.has(p) ? ' (Beispiel)' : ''}</option>`).join('');
   if (presets.includes(keep)) $('presetSel').value = keep;
@@ -2035,10 +2048,9 @@ async function loadPreset(name, rebuild = true) {
 }
 
 async function loadSetupList() {
-  const setups = localServer
-    ? (await api('/api/setups')).setups.filter((n) => !n.startsWith('_')) // _aktuell = Autosave
-    : [...new Set([...lsKeys(LS.setup), ...bundled.setups])].sort();
-  $('setupSel').innerHTML = setups.map((p) => `<option>${escapeHtml(p)}</option>`).join('') || '<option value="">– noch keine –</option>';
+  const setups = native ? await native.setups.list() : lsKeys(LS.setup).sort().map((name) => ({ name, example: false }));
+  $('setupSel').innerHTML = setups.map((p) => `<option value="${escapeHtml(p.name)}">${escapeHtml(p.name)}${p.example ? ' (Beispiel)' : ''}</option>`).join('')
+    || '<option value="">– noch keine –</option>';
 }
 
 // ---------------------------------------------------------------- UI-Verdrahtung
@@ -2050,6 +2062,9 @@ $('presetFile').onchange = (e) => { if (e.target.files[0]) importPresetFile(e.ta
 $('srcTest').onclick = useTestPattern;
 $('srcCapture').onclick = useCapture;
 $('srcCam').onclick = () => useCamera();
+$('srcNdi').onclick = () => useNdi();
+$('ndiSel').onchange = (e) => useNdi(e.target.value);
+$('openFolder').onclick = () => native.openFolder();
 $('camSel').onchange = (e) => useCamera(e.target.value);
 navigator.mediaDevices.addEventListener('devicechange', async () => {
   if (source.kind === 'camera') fillCams(await listCams(), source.stream.getVideoTracks()[0].getSettings().deviceId);
@@ -2085,8 +2100,8 @@ $('script').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); applyScript($('script').value); }
 });
 $('help').onclick = () => { $('helpText').hidden = !$('helpText').hidden; };
-$('saveView').onclick = () => {
-  const name = prompt('Name der Ansicht:', `Ansicht ${state.ansichten.length + 1}`);
+$('saveView').onclick = async () => {
+  const name = await ask('Name der Ansicht', `Ansicht ${state.ansichten.length + 1}`);
   if (!name) return;
   const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
   const ziel = fly.active ? camera.position.clone().addScaledVector(dir, 12) : controls.target;
@@ -2101,6 +2116,18 @@ $('shot').onclick = () => {
   a.href = canvas.toDataURL('image/png');
   a.click();
 };
+// Kleine Namensabfrage (window.prompt gibt es in der App nicht). Liefert den Text oder null.
+function ask(title, value = '') {
+  return new Promise((resolve) => {
+    const dlg = $('askDialog'), input = $('askInput');
+    $('askTitle').textContent = title;
+    input.value = value;
+    dlg.onclose = () => resolve(dlg.returnValue === 'ok' ? input.value.trim() || null : null);
+    dlg.showModal();
+    input.select();
+  });
+}
+
 // Projekt (Setup) speichern und laden: über das Zahnrad neben der Überschrift
 let project = null; // Name des aktuellen Setups
 function showProject() { $('projectName').textContent = project ? `Projekt: ${project}` : 'Neues Projekt (nicht gespeichert)'; }
@@ -2111,14 +2138,14 @@ async function saveProject(name) {
     await putSetup(name, serialize());
     project = name;
     showProject();
-    $('setupMsg').textContent = localServer ? `Gespeichert: setups/${name}.txt` : `Gespeichert in diesem Browser: ${name}`;
+    $('setupMsg').textContent = native ? `Gespeichert: Dokumente/ERYkit/setups/${name}.txt` : `Gespeichert in diesem Browser: ${name}`;
     await loadSetupList();
     $('setupSel').value = name;
   } catch (e) { $('setupMsg').textContent = 'Fehler: ' + e.message; }
 }
 $('gear').onclick = () => { $('settings').hidden = !$('settings').hidden; $('setupMsg').textContent = ''; };
-$('setupSave').onclick = () => saveProject(project || prompt('Name des Projekts:', state.preset || 'Neues Projekt'));
-$('setupSaveAs').onclick = () => saveProject(prompt('Speichern unter:', project || state.preset || 'Neues Projekt'));
+$('setupSave').onclick = async () => saveProject(project || await ask('Name des Projekts', state.preset || 'Neues Projekt'));
+$('setupSaveAs').onclick = async () => saveProject(await ask('Speichern unter', project || state.preset || 'Neues Projekt'));
 $('setupLoad').onclick = async () => {
   const name = $('setupSel').value;
   if (!name) return;
@@ -2160,25 +2187,26 @@ showProject();
 
 async function init() {
   resize();
-  // Antwortet server.py? Sonst läuft die App als reine Web-App.
-  localServer = await fetch('api/presets').then((r) => r.ok && r.json()).then((j) => Array.isArray(j?.presets)).catch(() => false);
-  if (!localServer) {
-    const list = (path) => fetch(path, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : [])).catch(() => []);
-    [bundled.presets, bundled.setups] = await Promise.all([list('presets/index.json'), list('setups/index.json')]);
-    $('webPresetRow').hidden = false;
-    checkVersion();
-    setInterval(checkVersion, 120000);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
-    if (window.showDirectoryPicker) {
-      presetDir = await idb('readonly', (st) => st.get('presetDir')).catch(() => null) || null;
-      await updateDirButton();
-    } else $('presetDir').hidden = true;
-  }
+  $('webPresetRow').hidden = false;
+  if (native) {
+    $('presetDir').hidden = true; // die App liest Arenas Ordner direkt
+    $('srcNdi').hidden = false;
+    $('srcCam').textContent = 'Kamera';
+    $('openFolder').hidden = false;
+    // Arena hat den Advanced Output neu gespeichert: Liste auffrischen, laufenden Output neu einlesen
+    native.outputs.onChange(async () => {
+      await loadPresetList().catch(() => {});
+      if (state.preset === LIVE) loadPreset(LIVE);
+    });
+  } else if (window.showDirectoryPicker) {
+    presetDir = await idb('readonly', (st) => st.get('presetDir')).catch(() => null) || null;
+    await updateDirButton();
+  } else $('presetDir').hidden = true;
   const presets = await loadPresetList().catch(() => []);
   await loadSetupList().catch(() => {});
-  // Web-App: nach dem Neuladen dort weitermachen, wo man aufgehört hat
+  // nach dem Neustart dort weitermachen, wo man aufgehört hat
   let first = presets[0], waiting = null;
-  const saved = localServer ? null : localStorage.getItem(LS.aktuell);
+  const saved = localStorage.getItem(LS.aktuell);
   if (saved) {
     const r = parseScript(saved);
     if (!r.errors.length && r.state.preset) {
@@ -2187,7 +2215,7 @@ async function init() {
     }
   }
   if (first) await loadPreset(first, false);
-  if (waiting) $('presetInfo').textContent = `Letzter Stand nutzt das Preset „${waiting}“. Arena-Ordner wieder verbinden, dann geht es dort weiter.`;
+  if (waiting && !native) $('presetInfo').textContent = `Letzter Stand nutzt das Preset „${waiting}“. Arena-Ordner wieder verbinden, dann geht es dort weiter.`;
   useTestPattern();
   syncForms();
   makeMaterials();
@@ -2205,6 +2233,7 @@ const clock = new THREE.Clock();
 let frame = 0;
 function loop() {
   requestAnimationFrame(loop);
+  if (!canvas.clientWidth || !canvas.clientHeight) return; // in ERYkit gerade nicht der sichtbare Reiter
   const dt = Math.min(clock.getDelta(), 0.1), t = clock.elapsedTime;
   if (source.kind === 'test' && frame % 2 === 0) { drawTestPattern(t); if (source.texture) source.texture.needsUpdate = true; }
   if (cm.open) drawCrop(); else if (frame % 6 === 0) drawPreview();
