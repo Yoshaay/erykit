@@ -897,8 +897,8 @@ async function useCamera(deviceId) {
     source.label = pick.label || 'Kamera';
     stream.getVideoTracks()[0].addEventListener('ended', useTestPattern);
     setTexture(new THREE.VideoTexture(video), video, video.videoWidth, video.videoHeight);
-    resetCrop(); // das Kamerabild ist schon die ganze Composition
-    video.addEventListener('resize', () => { source.w = video.videoWidth; source.h = video.videoHeight; resetCrop(); });
+    fitCameraCrop();
+    video.addEventListener('resize', () => { source.w = video.videoWidth; source.h = video.videoHeight; fitCameraCrop(); });
     localStorage.setItem(CAM_KEY, pick.label);
     fillCams(devs, pick.deviceId);
     markSource('srcCam');
@@ -946,6 +946,16 @@ function setCrop(x, y, w, h) {
   updateSrcInfo();
 }
 function resetCrop() { setCrop(0, 0, source.w, source.h); }
+
+// Das Kamerabild ist die ganze Composition. Virtuelle Kameras (NDI Virtual Input, OBS) liefern aber
+// meist 16:9 und passen eine anders geformte Composition mit schwarzen Balken ein. Die Balken
+// schneiden wir weg: mittiger Ausschnitt im Seitenverhältnis der Composition.
+function fitCameraCrop() {
+  const a = comp.w / comp.h, sa = source.w / source.h;
+  if (!source.w || !source.h || Math.abs(a - sa) < 0.01) return resetCrop();
+  if (a > sa) { const h = source.w / a; setCrop(0, (source.h - h) / 2, source.w, h); }
+  else { const w = source.h * a; setCrop((source.w - w) / 2, 0, w, source.h); }
+}
 
 function updateSrcInfo() {
   const k = { test: 'Testbild', capture: 'Fenster-Aufnahme', file: 'Datei', camera: source.label }[source.kind];
@@ -2014,6 +2024,7 @@ async function loadPreset(name, rebuild = true) {
     $('presetSel').value = name;
     $('presetInfo').textContent = `Composition ${comp.w}×${comp.h} · ${slices.length} Slices · ${p.screens.length} Screen(s)` + (p.origin ? ` · ${p.origin}` : '');
     if (source.kind === 'test') useTestPattern(); // neue Canvas-Größe braucht eine neue Textur
+    if (source.kind === 'camera') fitCameraCrop(); // andere Composition-Form, andere Balken
     if (rebuild) { buildWalls(); scriptChanged(); }
     updateSrcInfo();
   } catch (e) {

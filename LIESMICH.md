@@ -97,7 +97,7 @@ Zusätzlich sichert die App den aktuellen Stand laufend in `setups/_aktuell.txt`
 - **Testbild:** Jede Wall bekommt ihre Farbe und ihren Namen. Ein weißer Balken läuft über die ganze Composition.
   Daran sieht man, ob die Reihenfolge stimmt.
 - **Datei:** ein Video oder Bild in Composition-Größe, z. B. eine Aufnahme aus Arena.
-- **Kamera/NDI:** Das Live-Bild kommt direkt aus Arena, pixelgenau und ohne Ausschnitt. Einmalig einrichten:
+- **Kamera/NDI:** Das Live-Bild kommt direkt aus Arena. Liefert die Kamera 16:9 und die Composition hat eine andere Form, schneidet der Visualizer die schwarzen Balken von selbst weg. Einmalig einrichten:
   1. Die kostenlosen **NDI Tools** installieren (ndi.video/tools) und **NDI Virtual Input** starten.
   2. In Arena **Output → Composition Output Sharing → NDI** einschalten.
   3. In NDI Virtual Input (Symbol in der Menüleiste) die Arena-Quelle wählen.
