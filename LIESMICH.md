@@ -10,10 +10,14 @@ oder **offline** auf dem eigenen Mac.
 Einfach die Adresse in **Google Chrome** öffnen, es muss nichts installiert werden.
 Die Seite zeigt immer den aktuellen Stand aus GitHub (`Yoshaay/wall`): Der Server holt sich jede Minute
 den Stand von `main`, ein Push ist also nach spätestens ein bis zwei Minuten live. Bild und Presets bleiben dabei auf dem eigenen Rechner, es wird nichts hochgeladen.
-- **Presets aus Arena:** unter „Input“ auf **Arena-Ordner verbinden** klicken und einmal den Ordner
-  `Dokumente → Resolume Arena → Presets → Advanced Output` freigeben (es reicht auch, „Resolume Arena“ zu wählen).
+- **Output aus Arena:** unter „Input“ auf **Arena-Ordner verbinden** klicken und einmal den Ordner
+  `Dokumente → Resolume Arena` freigeben. Danach gibt es in der Auswahl
+  - **Aktueller Arena-Output:** das, was gerade im Advanced Output eingestellt ist. Es muss kein Preset gespeichert werden.
+    Arena schreibt den Stand beim Schließen des Advanced-Output-Fensters („Save & Close“), danach auf **↻** klicken.
+  - alle gespeicherten Advanced-Output-Presets.
+  - Einträge mit **(Beispiel)** kommen aus dem Visualizer, nicht vom eigenen Rechner.
+
   Chrome merkt sich den Ordner. Nach einem Neustart fragt der Knopf eventuell noch einmal nach der Erlaubnis.
-  Ändert man in Arena etwas und speichert das Preset neu, auf **↻** klicken.
 - **Einzelnes Preset:** **XML laden…** nimmt eine Preset-Datei, z. B. von Kolleg*innen. Sie bleibt im Browser gespeichert.
 - **Live-Bild aus Arena:** wie unten bei „Videoquelle“ beschrieben über **Kamera/NDI** oder **Fenster aufnehmen**.
   Chrome fragt beim ersten Mal nach der Erlaubnis für Kamera bzw. Bildschirmaufnahme.

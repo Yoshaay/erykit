@@ -1834,12 +1834,37 @@ async function dirPermission() {
   try { return await presetDir.queryPermission({ mode: 'read' }); } catch { return 'none'; }
 }
 
-async function dirPresets() { // Name -> FileHandle
+// Arena merkt sich den Output, der gerade eingestellt ist, in Preferences/AdvancedOutput.xml
+// (gleiches Format wie ein Preset). Den bieten wir direkt an, ohne dass man ein Preset speichern muss.
+const LIVE = 'Aktueller Arena-Output';
+
+async function subHandle(dir, path, file) {
+  try {
+    let d = dir;
+    for (const part of path) d = await d.getDirectoryHandle(part);
+    return file ? await d.getFileHandle(file) : d;
+  } catch { return null; }
+}
+
+// Name -> FileHandle. Der freigegebene Ordner darf „Resolume Arena“ sein (empfohlen),
+// dessen Elternordner oder direkt „Advanced Output“.
+async function dirPresets() {
   const out = new Map();
   if (await dirPermission() !== 'granted') return out;
-  for await (const [name, h] of presetDir.entries()) {
-    if (h.kind === 'file' && /\.xml$/i.test(name)) out.set(name.slice(0, -4), h);
+  for (const base of [[], ['Resolume Arena']]) {
+    const live = await subHandle(presetDir, [...base, 'Preferences'], 'AdvancedOutput.xml');
+    if (live) { out.set(LIVE, live); break; }
   }
+  let folder = presetDir;
+  for (const path of [['Resolume Arena', 'Presets', 'Advanced Output'], ['Presets', 'Advanced Output'], ['Advanced Output']]) {
+    const d = await subHandle(presetDir, path);
+    if (d) { folder = d; break; }
+  }
+  const names = [];
+  for await (const [name, h] of folder.entries()) {
+    if (h.kind === 'file' && /\.xml$/i.test(name)) names.push([name.slice(0, -4), h]);
+  }
+  for (const [n, h] of names.sort((a, b) => a[0].localeCompare(b[0]))) out.set(n, h);
   return out;
 }
 
@@ -1855,11 +1880,7 @@ async function connectPresetDir() {
     if (await dirPermission() === 'prompt' && await presetDir.requestPermission({ mode: 'read' }) === 'granted') {
       // wieder verbunden
     } else {
-      let dir = await window.showDirectoryPicker({ id: 'arena-presets', startIn: 'documents', mode: 'read' });
-      // Wer „Resolume Arena“ oder „Presets“ wählt, landet trotzdem im richtigen Unterordner
-      for (const path of [['Resolume Arena', 'Presets', 'Advanced Output'], ['Presets', 'Advanced Output'], ['Advanced Output']]) {
-        try { let d = dir; for (const part of path) d = await d.getDirectoryHandle(part); dir = d; break; } catch { /* nächster Versuch */ }
-      }
+      const dir = await window.showDirectoryPicker({ id: 'arena-presets', startIn: 'documents', mode: 'read' });
       presetDir = dir;
       await idb('readwrite', (st) => st.put(dir, 'presetDir')).catch(() => {});
     }
@@ -1868,9 +1889,9 @@ async function connectPresetDir() {
     return;
   }
   await updateDirButton();
-  const mine = [...(await dirPresets()).keys()].sort();
+  const mine = [...(await dirPresets()).keys()]; // der aktuelle Arena-Output steht vorn
   await loadPresetList();
-  if (!mine.length) $('presetInfo').textContent = `Keine XML-Presets in „${presetDir.name}“. Richtig ist: Dokumente → Resolume Arena → Presets → Advanced Output`;
+  if (!mine.length) $('presetInfo').textContent = `Nichts von Arena in „${presetDir.name}“ gefunden. Richtig ist der Ordner Dokumente → Resolume Arena.`;
   else if (pendingRestore && mine.includes(parseScript(pendingRestore).state.preset)) {
     const text = pendingRestore;
     pendingRestore = null;
@@ -1894,14 +1915,24 @@ async function importPresetFile(file) {
 async function getPreset(name) {
   if (localServer) return api('/api/preset?name=' + encodeURIComponent(name));
   const handle = (await dirPresets()).get(name);
-  let text = handle ? await (await handle.getFile()).text() : localStorage.getItem(LS.preset + name);
+  let text, origin;
+  if (handle) {
+    const file = await handle.getFile();
+    text = await file.text();
+    const when = new Date(file.lastModified).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    origin = `${name === LIVE ? 'aus Arena' : 'Preset aus Arena'}, gespeichert ${when}`;
+  } else {
+    text = localStorage.getItem(LS.preset + name);
+    origin = 'geladene Datei';
+  }
   if (text == null) {
+    origin = 'Beispiel, nicht dein Arena-Output';
     if (!bundled.presets.includes(name)) throw new Error(`„${name}“ nicht gefunden. Arena-Ordner verbinden oder XML laden.`);
     const r = await fetch(`presets/${encodeURIComponent(name)}.xml`, { cache: 'no-cache' });
     if (!r.ok) throw new Error('nicht gefunden');
     text = await r.text();
   }
-  return parsePresetXml(text);
+  return { ...parsePresetXml(text), origin };
 }
 
 async function getSetup(name) {
@@ -1947,16 +1978,19 @@ async function checkVersion() {
 
 async function loadPresetList() {
   let presets, empty;
+  const examples = new Set(); // kommen aus dem Repo, nicht vom eigenen Rechner
   if (localServer) {
     const j = await api('/api/presets');
     presets = j.presets;
     empty = `Keine Presets in ${j.folder}`;
   } else {
-    presets = [...new Set([...(await dirPresets()).keys(), ...lsKeys(LS.preset), ...bundled.presets])].sort();
+    const own = new Set([...(await dirPresets()).keys(), ...lsKeys(LS.preset)]);
+    presets = [...new Set([...own, ...bundled.presets])].sort((a, b) => (b === LIVE) - (a === LIVE) || a.localeCompare(b));
+    for (const p of presets) if (!own.has(p)) examples.add(p);
     empty = 'Noch keine Presets: Arena-Ordner verbinden oder XML laden.';
   }
   const keep = $('presetSel').value;
-  $('presetSel').innerHTML = presets.map((p) => `<option>${escapeHtml(p)}</option>`).join('');
+  $('presetSel').innerHTML = presets.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}${examples.has(p) ? ' (Beispiel)' : ''}</option>`).join('');
   if (presets.includes(keep)) $('presetSel').value = keep;
   if (!presets.length) $('presetInfo').textContent = empty;
   return presets;
@@ -1978,7 +2012,7 @@ async function loadPreset(name, rebuild = true) {
     slices.sort((a, b) => a.x - b.x || a.y - b.y); // Reihenfolge wie in der Composition, links nach rechts
     state.preset = name;
     $('presetSel').value = name;
-    $('presetInfo').textContent = `Composition ${comp.w}×${comp.h} · ${slices.length} Slices · ${p.screens.length} Screen(s)`;
+    $('presetInfo').textContent = `Composition ${comp.w}×${comp.h} · ${slices.length} Slices · ${p.screens.length} Screen(s)` + (p.origin ? ` · ${p.origin}` : '');
     if (source.kind === 'test') useTestPattern(); // neue Canvas-Größe braucht eine neue Textur
     if (rebuild) { buildWalls(); scriptChanged(); }
     updateSrcInfo();
