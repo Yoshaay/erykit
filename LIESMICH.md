@@ -122,7 +122,7 @@ npm run dist       # fertige App: release/mac-arm64/ERYkit.app
 
 ### Zwei Arten von Updates
 - **Werkzeuge (`toolkit/`):** einfach auf `main` pushen. Der Server holt sich den Stand jede Minute von GitHub
-  (`Yoshaay/wall`), packt ihn mit `tools/pack_tools.py` und legt ihn unter `updates.schmalgsicht.de/erykit/tools/` ab.
+  (`Yoshaay/erykit`), packt ihn mit `tools/pack_tools.py` und legt ihn unter `updates.schmalgsicht.de/erykit/tools/` ab.
   Die App bietet ihn beim nächsten Start (oder nach Klick auf die Versionszeile) per Knopf an.
   Auf dem Server: `erykit-tools.timer`, `/usr/local/bin/erykit-tools.sh`, Protokoll mit `journalctl -u erykit-tools.service -n 20`.
 - **App (`src/`, Electron, NDI-Modul):** Version in `package.json` hochzählen, committen, dann `npm run release`.
