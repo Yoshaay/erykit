@@ -884,7 +884,9 @@ async function useCamera(deviceId) {
     const pick = devs.find((d) => d.deviceId === deviceId) || devs.find((d) => d.label === saved)
       || devs.find((d) => /ndi/i.test(d.label)) || devs.find((d) => /obs|virtual|syphon/i.test(d.label)) || devs[0];
     const stream = await navigator.mediaDevices.getUserMedia({
-      video: { deviceId: { exact: pick.deviceId }, width: { ideal: comp.w || 1920 }, height: { ideal: comp.h || 1080 }, frameRate: { ideal: 60 } },
+      // resizeMode 'none': das Format der Kamera unverändert nehmen. Sonst rechnet Chrome jedes Bild
+      // auf die Wunschgröße um (z. B. 1920×1080 -> 1920×1024), das kostet Leistung und verzerrt.
+      video: { deviceId: { exact: pick.deviceId }, resizeMode: 'none', width: { ideal: comp.w || 1920 }, height: { ideal: comp.h || 1080 }, frameRate: { ideal: 60 } },
       audio: false,
     });
     stopStream();
