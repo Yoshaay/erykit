@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Baut die Web-App für das Hosting (GitHub Pages) nach _site/.
+"""Baut die Web-App für das Hosting (wall.schmalgsicht.de) nach _site/.
 
 Kopiert web/ und legt die Presets und Setups aus dem Repo samt Inhaltsverzeichnis
 (index.json) dazu. So kann die App sie ohne server.py finden.

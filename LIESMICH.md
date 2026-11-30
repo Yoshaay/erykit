@@ -8,8 +8,8 @@ oder **offline** auf dem eigenen Mac.
 
 ## Web-App: wall.schmalgsicht.de
 Einfach die Adresse in **Google Chrome** öffnen, es muss nichts installiert werden.
-Die Seite zeigt immer den aktuellen Stand aus GitHub (`Yoshaay/wall`): Jeder Push auf `main`
-ist nach etwa einer Minute live. Bild und Presets bleiben dabei auf dem eigenen Rechner, es wird nichts hochgeladen.
+Die Seite zeigt immer den aktuellen Stand aus GitHub (`Yoshaay/wall`): Der Server holt sich jede Minute
+den Stand von `main`, ein Push ist also nach spätestens ein bis zwei Minuten live. Bild und Presets bleiben dabei auf dem eigenen Rechner, es wird nichts hochgeladen.
 - **Presets aus Arena:** unter „Input“ auf **Arena-Ordner verbinden** klicken und einmal den Ordner
   `Dokumente → Resolume Arena → Presets → Advanced Output` freigeben (es reicht auch, „Resolume Arena“ zu wählen).
   Chrome merkt sich den Ordner. Nach einem Neustart fragt der Knopf eventuell noch einmal nach der Erlaubnis.
@@ -22,9 +22,14 @@ ist nach etwa einer Minute live. Bild und Presets bleiben dabei auf dem eigenen 
 - Presets in `presets/` und Projekte in `setups/` aus dem Repo sehen alle Nutzer*innen (nur lesbar).
 - Safari und Firefox können den Arena-Ordner nicht verbinden, dort bleibt „XML laden…“.
 
-### Veröffentlichen (für Entwickler*innen)
-`.github/workflows/pages.yml` baut bei jedem Push mit `tools/build_site.py` die Seite und stellt sie auf GitHub Pages.
-Lokal ausprobieren: `python3 tools/build_site.py && python3 -m http.server -d _site 8800`.
+### Hosting (für Entwickler*innen)
+Die Seite liegt auf dem eigenen Server (Apache), nicht bei GitHub.
+- `/var/www/wall.schmalgsicht.de/repo` ist ein Klon von `Yoshaay/wall`, `/var/www/wall.schmalgsicht.de/site` die gebaute Seite.
+- `wall-update.timer` startet jede Minute `/usr/local/bin/wall-update.sh` (als Benutzer `wall`). Gibt es einen neuen
+  Commit auf `main`, baut das Skript mit `tools/build_site.py` die Seite neu und tauscht sie aus.
+- Nachsehen: `journalctl -u wall-update.service -n 20`, sofort auslösen: `systemctl start wall-update.service`.
+- Apache: `/etc/apache2/sites-available/wall.schmalgsicht.de.conf`, Zertifikat von Let's Encrypt (certbot).
+- Lokal ausprobieren: `python3 tools/build_site.py && python3 -m http.server -d _site 8800`.
 
 ## Offline auf dem Mac starten
 Doppelklick auf **Visualizer.command**. Danach öffnet sich der Browser mit der App (am besten **Google Chrome**).
