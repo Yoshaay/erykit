@@ -148,7 +148,8 @@ function groundNormalMat(h) {
         #endif
         vGroundY = (modelMatrix * gbPos).y;`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float blendH; varying float vGroundY;')
+      // der Normalen-Shader bindet im Fragment-Teil kein <common> ein, deshalb vor <packing> deklarieren
+      .replace('#include <packing>', 'uniform float blendH; varying float vGroundY;\n#include <packing>')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         normal = normalize(mix(normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), normal, smoothstep(0.0, blendH, vGroundY)));`);
   };
@@ -1767,6 +1768,7 @@ const LS = { setup: 'wv.setup.', preset: 'wv.preset.', aktuell: 'wv.aktuell' };
 let localServer = false;                      // true, wenn server.py antwortet
 const bundled = { presets: [], setups: [] };  // was das Repo mitliefert (Web-Modus)
 let presetDir = null;                         // freigegebener Arena-Ordner (FileSystemDirectoryHandle)
+let pendingRestore = null;                    // letzter Stand, dessen Preset erst nach „Ordner verbinden“ lesbar ist
 
 async function api(path, opts) {
   const r = await fetch(path, opts);
@@ -1869,7 +1871,12 @@ async function connectPresetDir() {
   const mine = [...(await dirPresets()).keys()].sort();
   await loadPresetList();
   if (!mine.length) $('presetInfo').textContent = `Keine XML-Presets in „${presetDir.name}“. Richtig ist: Dokumente → Resolume Arena → Presets → Advanced Output`;
-  else await loadPreset(mine.includes(state.preset) ? state.preset : mine[0]);
+  else if (pendingRestore && mine.includes(parseScript(pendingRestore).state.preset)) {
+    const text = pendingRestore;
+    pendingRestore = null;
+    state.preset = null; // erzwingt Neuladen des Presets
+    await applyScript(text);
+  } else await loadPreset(mine.includes(state.preset) ? state.preset : mine[0]);
 }
 
 // Einzelne XML-Datei laden (z. B. von Kolleg*innen): bleibt im Browser gespeichert.
@@ -1913,7 +1920,29 @@ async function putSetup(name, text) {
 
 function autosave(text) {
   if (localServer) fetch('/api/setup?name=_aktuell', { method: 'POST', body: text }).catch(() => {});
-  else try { localStorage.setItem(LS.aktuell, text); } catch { /* Speicher voll oder gesperrt */ }
+  else {
+    // Wartet der letzte Stand noch auf seinen Ordner, nicht mit dem Startzustand überschreiben
+    if (pendingRestore && hist.stack.length <= 1) return;
+    pendingRestore = null;
+    try { localStorage.setItem(LS.aktuell, text); } catch { /* Speicher voll oder gesperrt */ }
+  }
+}
+
+// Web-App: zeigt den veröffentlichten Stand und meldet, wenn auf dem Server ein neuerer liegt.
+let loadedVersion = null;
+async function checkVersion() {
+  const v = await fetch('version.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (!v || !v.commit) return;
+  loadedVersion ??= v;
+  const el = $('version');
+  el.hidden = false;
+  const when = (d) => (d ? new Date(d).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+  if (v.commit === loadedVersion.commit) {
+    el.textContent = `Stand ${v.commit} · ${when(v.datum)}`;
+  } else {
+    el.innerHTML = `Neue Version verfügbar (${escapeHtml(v.commit)}). <button id="reload">Neu laden</button>`;
+    $('reload').onclick = () => location.reload();
+  }
 }
 
 async function loadPresetList() {
@@ -2090,6 +2119,9 @@ async function init() {
     const list = (path) => fetch(path, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : [])).catch(() => []);
     [bundled.presets, bundled.setups] = await Promise.all([list('presets/index.json'), list('setups/index.json')]);
     $('webPresetRow').hidden = false;
+    checkVersion();
+    setInterval(checkVersion, 120000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
     if (window.showDirectoryPicker) {
       presetDir = await idb('readonly', (st) => st.get('presetDir')).catch(() => null) || null;
       await updateDirButton();
@@ -2097,7 +2129,18 @@ async function init() {
   }
   const presets = await loadPresetList().catch(() => []);
   await loadSetupList().catch(() => {});
-  if (presets.length) await loadPreset(presets[0], false);
+  // Web-App: nach dem Neuladen dort weitermachen, wo man aufgehört hat
+  let first = presets[0], waiting = null;
+  const saved = localServer ? null : localStorage.getItem(LS.aktuell);
+  if (saved) {
+    const r = parseScript(saved);
+    if (!r.errors.length && r.state.preset) {
+      if (presets.includes(r.state.preset)) { state = r.state; first = state.preset; }
+      else { pendingRestore = saved; waiting = r.state.preset; }
+    }
+  }
+  if (first) await loadPreset(first, false);
+  if (waiting) $('presetInfo').textContent = `Letzter Stand nutzt das Preset „${waiting}“. Arena-Ordner wieder verbinden, dann geht es dort weiter.`;
   useTestPattern();
   syncForms();
   makeMaterials();

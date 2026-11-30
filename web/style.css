@@ -122,3 +122,5 @@ button.icon:hover { color: var(--text); }
 #settings { background: var(--card); border: 1px solid var(--accent); border-radius: 20px; padding: 12px 14px; margin-bottom: 10px;
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35); }
 #settings[hidden] { display: none; }
+#version { padding: 10px 2px 4px; }
+#version button { margin-left: 6px; }

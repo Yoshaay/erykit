@@ -17,6 +17,9 @@ den Stand von `main`, ein Push ist also nach spätestens ein bis zwei Minuten li
 - **Einzelnes Preset:** **XML laden…** nimmt eine Preset-Datei, z. B. von Kolleg*innen. Sie bleibt im Browser gespeichert.
 - **Live-Bild aus Arena:** wie unten bei „Videoquelle“ beschrieben über **Kamera/NDI** oder **Fenster aufnehmen**.
   Chrome fragt beim ersten Mal nach der Erlaubnis für Kamera bzw. Bildschirmaufnahme.
+- **Weitermachen nach dem Neuladen:** Die Web-App merkt sich den letzten Stand im Browser und stellt ihn beim
+  nächsten Öffnen wieder her. Kommt das Preset aus dem Arena-Ordner, vorher den Ordner wieder verbinden.
+- **Version:** Ganz unten im Panel steht der veröffentlichte Stand. Gibt es einen neueren, erscheint dort „Neu laden“.
 - **Projekte** speichert die Web-App **in diesem Browser**, nicht auf dem Server. Für einen anderen Rechner oder
   Browser: Zahnrad → **Exportieren**, dort **Importieren…**.
 - Presets in `presets/` und Projekte in `setups/` aus dem Repo sehen alle Nutzer*innen (nur lesbar).
