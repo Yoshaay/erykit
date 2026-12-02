@@ -29,6 +29,12 @@ Die App liest Arenas Dateien direkt, es muss nichts freigegeben oder exportiert 
 - **Gespeicherte Presets** aus `Dokumente/Resolume Arena/Presets/Advanced Output/`.
 - **XML von Kolleg*innen:** über **XML laden…** oder direkt in `Dokumente/ERYkit/presets/` legen.
 - Einträge mit **(Beispiel)** liefert ERYkit mit, sie kommen nicht vom eigenen Rechner.
+- **Vorlagen** (mit „Beispiel“ markiert) für typische Aufbauten, solange Server und Walls noch nicht feststehen:
+  *Breite Wall* (2 Ausgänge), *Links Mitte Rechts* (3 Ausgänge), *Hochkant und Mitte* (3 Ausgänge).
+  Jeder Ausgang ist ein 1920×1080-Screen „SDI n“ (ein 3G-SDI-Anschluss), dazu ein Screen „PVW“ für den Vorschau-Monitor.
+  Das passende Projekt mit Bühne und Wall-Positionen öffnet man über das **Zahnrad**. Neu erzeugen: `python3 tools/vorlagen.py`.
+- Unter dem Preset stehen die **Ausgänge** mit ihren Walls. Ausgänge namens PVW, Preview, Vorschau, Multiview oder Monitor
+  sind Vorschau-Monitore und werden nicht als Wall gezeigt (abschaltbar, im Skript `vorschau an`).
 - Jeder **Slice** wird eine Wall, sein Ausschnitt in der Composition (Input Selection) wird das Bild der Wall.
   Position auf dem Ausgang, Warping und Masken werden nicht gelesen. Wo die Walls auf der Bühne stehen, stellt man im Visualizer ein.
 

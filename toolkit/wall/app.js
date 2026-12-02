@@ -24,6 +24,7 @@ const DEFAULTS = () => ({
   walls: {},     // Slice-Name -> { x, y, z, dreh, pitch?, breite? }
   boxes: [],     // { name, x, y, z, breite, hoehe, tiefe }
   ansichten: [], // { name, pos: [x,y,z], ziel: [x,y,z] }
+  vorschau: false, // Vorschau-Ausgänge (PVW) als Walls zeigen
 });
 
 let state = DEFAULTS();
@@ -1558,6 +1559,7 @@ function syncForms() {
     if (inp.type === 'checkbox') inp.checked = !!v; else if (document.activeElement !== inp) inp.value = v;
   }
   $('umgebung').value = state.umgebung;
+  $('vorschau').checked = state.vorschau;
   $('look').value = state.look;
   $('stil').value = state.stil;
   $('linien').checked = state.linien;
@@ -1655,6 +1657,7 @@ function parseScript(text) {
       const flags = (obj, keys) => { for (const k of keys) if (k in kv) obj[k] = bool(kv[k], line); };
       switch (cmd) {
         case 'preset': s.preset = name ?? words[1]; break;
+        case 'vorschau': s.vorschau = bool(words[1] ?? 'an', line); break;
         case 'umgebung':
           if (!['stadt', 'halle', 'wiese'].includes(w1)) throw new Error(`Zeile ${line}: umgebung stadt, halle oder wiese`);
           s.umgebung = w1;
@@ -1716,6 +1719,7 @@ function serialize() {
   const onoff = (o, keys) => keys.map((k) => `${k}=${o[k] ? 'an' : 'aus'}`).join(' ');
   L.push('# Wall-Visualizer – Aufbau-Skript (Befehle: Knopf „Befehle“)');
   if (s.preset) L.push(`preset "${s.preset}"`);
+  if (s.vorschau) L.push('vorschau an   # Vorschau-Ausgänge (PVW) als Walls zeigen');
   L.push('', '# Bühne & Umgebung');
   L.push(`umgebung ${s.umgebung}`);
   L.push(`look ${s.look}`);
@@ -1849,7 +1853,9 @@ function parsePresetXml(text) {
         x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y,
       });
     }
-    return { name: name ? name.getAttribute('value') : 'Screen', device: dev ? dev.getAttribute('name') : null, slices };
+    const size = dev && dev.getAttribute('width') ? { w: parseInt(dev.getAttribute('width')), h: parseInt(dev.getAttribute('height')) } : null;
+    return { name: name ? name.getAttribute('value') : 'Screen', device: dev ? dev.getAttribute('name') : null,
+      virtual: !!dev && /Virtual/.test(dev.tagName), size, slices };
   });
   if (!screens.length) throw new Error('kein Advanced-Output-Preset (keine Screens gefunden)');
   return { name: root.getAttribute('name'), comp, screens };
@@ -2043,6 +2049,21 @@ async function loadPresetList() {
   return presets;
 }
 
+// Ausgänge für Vorschau-Monitore (PVW, Multiview …) zeigen nichts auf den Walls
+const isPreviewScreen = (sc) => /\b(pvw|preview|vorschau|multiview|monitor)\b/i.test(sc.name || '');
+
+// Liste der Ausgänge (ein Screen = ein Ausgang, z. B. ein SDI-Anschluss) mit ihren Walls
+function showOutputs(screens) {
+  $('outputList').innerHTML = screens.map((sc) => {
+    const pvw = isPreviewScreen(sc), walls = sc.slices.filter((sl) => sl.enabled).map((sl) => escapeHtml(sl.name));
+    const size = sc.size ? `${sc.size.w}×${sc.size.h}` : '';
+    const what = pvw ? (state.vorschau ? 'Vorschau, wird gezeigt' : 'Vorschau-Monitor, nicht auf den Walls') : walls.join(', ') || 'keine Slices';
+    const dev = sc.virtual ? 'virtuell – vor Ort Ausgang wählen' : escapeHtml(sc.device || '');
+    return `<div class="output${pvw ? ' pvw' : ''}"><b>${escapeHtml(sc.name)}</b><span>${[size, dev].filter(Boolean).join(' · ')}</span><em>${what}</em></div>`;
+  }).join('');
+  $('vorschauRow').hidden = !screens.some(isPreviewScreen);
+}
+
 async function loadPreset(name, rebuild = true) {
   try {
     const p = await getPreset(name);
@@ -2050,7 +2071,7 @@ async function loadPreset(name, rebuild = true) {
     slices = [];
     const seen = new Set();
     for (const sc of p.screens) for (const sl of sc.slices) {
-      if (!sl.enabled) continue;
+      if (!sl.enabled || (isPreviewScreen(sc) && !state.vorschau)) continue;
       let n = sl.name;
       if (seen.has(n)) n = `${sl.name} (${sc.name})`;
       seen.add(n);
@@ -2059,7 +2080,8 @@ async function loadPreset(name, rebuild = true) {
     slices.sort((a, b) => a.x - b.x || a.y - b.y); // Reihenfolge wie in der Composition, links nach rechts
     state.preset = name;
     $('presetSel').value = name;
-    $('presetInfo').textContent = `Composition ${comp.w}×${comp.h} · ${slices.length} Slices · ${p.screens.length} Screen(s)` + (p.origin ? ` · ${p.origin}` : '');
+    $('presetInfo').textContent = `Composition ${comp.w}×${comp.h} · ${slices.length} Walls · ${p.screens.length} Ausgänge` + (p.origin ? ` · ${p.origin}` : '');
+    showOutputs(p.screens);
     if (source.kind === 'test') useTestPattern(); // neue Canvas-Größe braucht eine neue Textur
     if (source.kind === 'camera') fitCameraCrop(); // andere Composition-Form, andere Balken
     if (rebuild) { buildWalls(); scriptChanged(); }
@@ -2079,6 +2101,7 @@ async function loadSetupList() {
 
 $('presetSel').onchange = (e) => loadPreset(e.target.value);
 $('presetReload').onclick = () => state.preset && loadPreset(state.preset);
+$('vorschau').onchange = async (e) => { state.vorschau = e.target.checked; if (state.preset) await loadPreset(state.preset); scriptChanged(); };
 $('presetDir').onclick = connectPresetDir;
 $('presetFile').onchange = (e) => { if (e.target.files[0]) importPresetFile(e.target.files[0]); e.target.value = ''; };
 $('srcTest').onclick = useTestPattern;

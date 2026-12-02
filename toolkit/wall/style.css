@@ -127,3 +127,12 @@ dialog { border: 1px solid var(--accent); border-radius: 20px; background: #1822
   min-width: 320px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); }
 dialog::backdrop { background: rgba(8, 12, 22, 0.6); }
 dialog input { width: 100%; margin: 8px 0 4px; font-size: 14px; }
+
+/* Ausgänge (ein Screen in Arena = ein Ausgang, z. B. SDI) */
+.outputs { display: flex; flex-direction: column; gap: 4px; margin: 8px 0 2px; }
+.output { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; padding: 6px 10px;
+  border-radius: 10px; background: var(--field); font-size: 11.5px; }
+.output b { font-weight: 600; color: var(--text); }
+.output span { color: var(--muted); text-align: right; }
+.output em { grid-column: 1 / -1; font-style: normal; color: var(--soft); }
+.output.pvw { opacity: 0.6; }

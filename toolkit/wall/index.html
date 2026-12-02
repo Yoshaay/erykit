@@ -61,6 +61,10 @@
       <label class="btn" title="Einzelnes Advanced-Output-Preset laden">XML laden…<input id="presetFile" type="file" accept=".xml,text/xml" hidden></label>
     </div>
     <div id="presetInfo" class="muted"></div>
+    <div id="outputList" class="outputs"></div>
+    <div class="checks" id="vorschauRow" hidden>
+      <label><input id="vorschau" type="checkbox"> Vorschau-Ausgänge (PVW) als Wall zeigen</label>
+    </div>
     <details class="sub">
       <summary>Aufbau-Skript</summary>
       <textarea id="script" spellcheck="false"></textarea>
@@ -76,6 +80,7 @@ Maße in Metern, Koordinaten: X rechts, Y hoch,
 Z Richtung Publikum (Bühnenkante bei Z = 0).
 
 preset "PopUp26"
+vorschau an                     Vorschau-Ausgänge (PVW) als Walls zeigen
 umgebung stadt                  (halle, wiese)
 look nacht                      (klassisch)
 buehne breite=16 tiefe=10 hoehe=1.5 dachhoehe=9
