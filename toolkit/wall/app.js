@@ -1879,6 +1879,16 @@ async function dirPermission() {
 // (gleiches Format wie ein Preset). Den bieten wir direkt an, ohne dass man ein Preset speichern muss.
 const LIVE = 'Aktueller Arena-Output';
 
+// Ist ein gespeichertes Preset geladen, schreibt Arena dort oft nur einen Verweis hinein:
+// <ScreenSetup presetFile="PopUp26"> ohne Screens. Dann gilt das genannte Preset.
+function presetRef(text) {
+  if (/<Screen[\s>]/.test(text)) return null;
+  const m = text.match(/<ScreenSetup\b[^>]*\bpresetFile="([^"]+)"/);
+  if (!m) return null;
+  const ent = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>' };
+  return m[1].replace(/&(amp|quot|apos|lt|gt);/g, (_, e) => ent[e]);
+}
+
 async function subHandle(dir, path, file) {
   try {
     let d = dir;
@@ -1958,21 +1968,33 @@ const stamp = (ms) => new Date(ms).toLocaleString('de-DE', { day: '2-digit', mon
 
 async function getPreset(name) {
   if (native) {
-    const r = await native.outputs.read(name);
+    let r = await native.outputs.read(name), via = null;
+    if (r.origin === 'live' && (via = presetRef(r.xml))) {
+      const ref = await native.outputs.read(via).catch(() => {
+        throw new Error(`Arena verweist auf das Preset „${via}“, das nicht gefunden wurde`);
+      });
+      r = { ...ref, origin: 'live' };
+    }
     const origin = {
-      live: `aus Arena, gespeichert ${stamp(r.mtime)}`,
+      live: via ? `aus Arena, Preset „${via}“, gespeichert ${stamp(r.mtime)}` : `aus Arena, gespeichert ${stamp(r.mtime)}`,
       preset: `Preset aus Arena, gespeichert ${stamp(r.mtime)}`,
       eigen: 'aus Dokumente/ERYkit/presets',
       beispiel: 'Beispiel, nicht dein Arena-Output',
     }[r.origin];
     return { ...parsePresetXml(r.xml), origin };
   }
-  const handle = (await dirPresets()).get(name);
-  let text, origin;
+  const handles = await dirPresets();
+  let handle = handles.get(name), text, origin, via = null;
   if (handle) {
-    const file = await handle.getFile();
+    let file = await handle.getFile();
     text = await file.text();
-    origin = `${name === LIVE ? 'aus Arena' : 'Preset aus Arena'}, gespeichert ${stamp(file.lastModified)}`;
+    if (name === LIVE && (via = presetRef(text))) {
+      handle = handles.get(via);
+      if (!handle) throw new Error(`Arena verweist auf das Preset „${via}“, das nicht gefunden wurde`);
+      file = await handle.getFile();
+      text = await file.text();
+    }
+    origin = `${name === LIVE ? 'aus Arena' : 'Preset aus Arena'}${via ? `, Preset „${via}“` : ''}, gespeichert ${stamp(file.lastModified)}`;
   } else {
     text = localStorage.getItem(LS.preset + name);
     origin = 'geladene Datei';
