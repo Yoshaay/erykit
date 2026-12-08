@@ -1,10 +1,12 @@
 // Tempo-Erkennung über Spectral Flux + Autokorrelation.
-// 1:1 aus dem Python-Werkzeug „Auto-BPM“ (auto_bpm.py, Klasse TempoTracker) übertragen;
-// tools/test_tempo.mjs prüft, dass beide dasselbe Ergebnis liefern.
+// Aus dem Python-Werkzeug „Auto-BPM“ (auto_bpm.py, Klasse TempoTracker) übertragen. Eine Abweichung:
+// estimate() wertet zusätzlich den Bass allein aus (LOW_WEIGHT), siehe dort. Mit LOW_WEIGHT = 0 liefert
+// tools/test_tempo.mjs dieselben Zahlen wie das Original (Gegenprobe: tools/test_tempo.py).
 
 export const HOP = 256;        // Samples pro Analyse-Schritt
 export const WIN = 1024;       // FFT-Fenster
 export const HISTORY_S = 10.0; // so viele Sekunden Musik fließen in jede Schätzung
+const LOW_WEIGHT = 3;          // wie stark der Bass allein bei der Tempo-Wahl mitzählt
 
 // FFT (Radix 2, in-place). re/im: Float64Array gleicher Länge (Zweierpotenz).
 function fft(re, im) {
@@ -127,6 +129,27 @@ export class TempoTracker {
     return out;
   }
 
+  /** Autokorrelation einer Hüllkurve (auf 1 bei Versatz 0 normiert) als Funktion des Versatzes in Schritten. */
+  autocorr(o, mean) {
+    const n = this.n;
+    let m = 1;
+    while (m < 2 * n) m <<= 1; // Nullen anhängen, damit nichts umläuft
+    const re = new Float64Array(m), im = new Float64Array(m);
+    for (let i = 0; i < n; i++) re[i] = o[i] - mean;
+    fft(re, im);
+    for (let i = 0; i < m; i++) { re[i] = re[i] * re[i] + im[i] * im[i]; im[i] = 0; }
+    fft(re, im); // Leistungsspektrum ist reell und symmetrisch: Hin- und Rücktransformation sind bis auf 1/m gleich
+    const acf0 = re[0] / m + 1e-12;
+    const acf = new Float64Array(n);
+    for (let i = 0; i < n; i++) acf[i] = re[i] / m / acf0;
+    return (lag) => {
+      const i = Math.floor(lag);
+      if (i + 1 >= n) return 0;
+      const f = lag - i;
+      return acf[i] * (1 - f) + acf[i + 1] * f;
+    };
+  }
+
   /** Gibt { bpm, conf } zurück; bpm ist null, wenn nichts erkennbar ist. */
   estimate() {
     const o = this.onsets(this.env), n = this.n;
@@ -137,31 +160,24 @@ export class TempoTracker {
     for (let i = 0; i < n; i++) varSum += (o[i] - mean) ** 2;
     if (Math.sqrt(varSum / n) < 1e-6) return { bpm: null, conf: 0 };
 
-    // Autokorrelation über FFT (Nullen anhängen, damit nichts umläuft)
-    let m = 1;
-    while (m < 2 * n) m <<= 1;
-    const re = new Float64Array(m), im = new Float64Array(m);
-    for (let i = 0; i < n; i++) re[i] = o[i] - mean;
-    fft(re, im);
-    for (let i = 0; i < m; i++) { re[i] = re[i] * re[i] + im[i] * im[i]; im[i] = 0; }
-    fft(re, im); // Leistungsspektrum ist reell und symmetrisch: Hin- und Rücktransformation sind bis auf 1/m gleich
-    const acf0 = re[0] / m + 1e-12;
-    const acf = new Float64Array(n);
-    for (let i = 0; i < n; i++) acf[i] = re[i] / m / acf0;
-
-    const acfAt = (lag) => {
-      const i = Math.floor(lag);
-      if (i + 1 >= n) return 0;
-      const f = lag - i;
-      return acf[i] * (1 - f) + acf[i + 1] * f;
-    };
+    const acfAt = this.autocorr(o, mean);
+    // Dasselbe nur für den Bass (weicht hier bewusst vom Python-Original ab): Laufen Hi-Hats auf Achteln
+    // oder Sechzehnteln, passen auch schiefe Raster gut (drei Achtel = zwei Drittel des Tempos, z. B. 116
+    // statt 174). Die Kick liegt aber nur auf dem echten Schlag, im Bass fallen die schiefen Raster durch.
+    const low = this.onsets(this.lowEnv);
+    let lowMean = 0, lowVar = 0;
+    for (let i = 0; i < n; i++) lowMean += low[i];
+    lowMean /= n;
+    for (let i = 0; i < n; i++) lowVar += (low[i] - lowMean) ** 2;
+    const lowAt = Math.sqrt(lowVar / n) < 1e-6 ? () => 0 : this.autocorr(low, lowMean);
 
     const count = Math.ceil((220 - 50) / 0.05 - 1e-9);
     const scores = new Float64Array(count);
     let j = 0;
     for (let c = 0; c < count; c++) {
       const b = 50 + c * 0.05, lag = 60 * this.fps / b;
-      const s = acfAt(lag) + 0.5 * acfAt(2 * lag) + 0.25 * acfAt(4 * lag);
+      const s = acfAt(lag) + 0.5 * acfAt(2 * lag) + 0.25 * acfAt(4 * lag)
+        + LOW_WEIGHT * (lowAt(lag) + 0.5 * lowAt(2 * lag) + 0.25 * lowAt(4 * lag));
       // Vorliebe für Tempi um "center" gegen Halb-/Doppeltempo-Fehler
       const prior = Math.exp(-0.5 * (Math.log2(b / this.center) / 0.6) ** 2);
       scores[c] = s * prior;
